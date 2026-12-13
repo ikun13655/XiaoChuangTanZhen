@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
         scroll.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
         TextView title = new TextView(this);
-        title.setText("小窗探针 3.3");
+        title.setText("小窗探针 3.4");
         title.setTextSize(22);
         title.setTextColor(Color.parseColor("#1A1A1A"));
         title.setTypeface(Typeface.DEFAULT_BOLD);

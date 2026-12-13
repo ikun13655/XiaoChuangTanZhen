@@ -223,7 +223,7 @@ public class Probe implements IXposedHookLoadPackage {
         }
         if (!PKG.equals(lp.packageName)) return;
 
-        Log.i(TAG, "loaded v3.3 in " + lp.processName);
+        Log.i(TAG, "loaded v3.4 in " + lp.processName);
         try {
             XposedBridge.log("IQMW v1.0 loaded in " + lp.processName + " pkg=" + lp.packageName);
         } catch (Throwable ignored) {}
@@ -246,6 +246,55 @@ public class Probe implements IXposedHookLoadPackage {
             hookEvent(cl, infoCls);
         } catch (Throwable t) {
             Log.e(TAG, "event hook skipped: " + t);
+        }
+
+        hookTipNoise(cl);
+    }
+
+    // v3.4：干掉“全屏游戏时小窗自动收起”的提示，以及它背后的收起调度
+    static void hookTipNoise(final ClassLoader cl) {
+        // 1) 提示 + 收起调度的入口：ScreenObserverService.i(ScreenObserverService) 直接 no-op
+        try {
+            Class<?> c = XposedHelpers.findClass("com.vivo.smartmultiwindow.services.ScreenObserverService", cl);
+            java.lang.reflect.Method m = c.getDeclaredMethod("i", c);
+            m.setAccessible(true);
+            XposedBridge.hookMethod(m, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam p) {
+                    if (!isBlocking()) return;
+                    Log.i(TAG, "[TIP] 跳过 游戏小窗收起提示/调度 args=" + argsToString(p.args) + shortStack());
+                    p.setResult(null);
+                }
+            });
+            Log.i(TAG, "hooked ScreenObserverService#i");
+        } catch (Throwable t) {
+            Log.e(TAG, "hook ScreenObserverService#i failed: " + t);
+        }
+
+        // 2) 兜底：本进程里凡是“游戏 + 小窗”的 Toast 文案，一律清空文字，文案换了也拦得住
+        try {
+            java.lang.reflect.Method m = android.widget.Toast.class.getDeclaredMethod(
+                    "makeText", android.content.Context.class, CharSequence.class, int.class);
+            m.setAccessible(true);
+            XposedBridge.hookMethod(m, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam p) {
+                    if (!isBlocking()) return;
+                    if (p.args == null || p.args.length < 2) return;
+                    Object t = p.args[1];
+                    if (!(t instanceof CharSequence)) return;
+                    String s = t.toString();
+                    if (s == null) return;
+                    if (s.contains("游戏") && (s.contains("小窗") || s.contains("小型窗")
+                            || s.contains("小視窗") || s.contains("视窗"))) {
+                        Log.i(TAG, "[TIP] 静默 Toast: " + s);
+                        p.args[1] = "";
+                    }
+                }
+            });
+            Log.i(TAG, "hooked Toast#makeText");
+        } catch (Throwable t) {
+            Log.e(TAG, "hook Toast#makeText failed: " + t);
         }
     }
 
