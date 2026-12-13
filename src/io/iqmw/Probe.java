@@ -223,7 +223,7 @@ public class Probe implements IXposedHookLoadPackage {
         }
         if (!PKG.equals(lp.packageName)) return;
 
-        Log.i(TAG, "loaded v3.4 in " + lp.processName);
+        Log.i(TAG, "loaded v3.5 in " + lp.processName);
         try {
             XposedBridge.log("IQMW v1.0 loaded in " + lp.processName + " pkg=" + lp.packageName);
         } catch (Throwable ignored) {}
@@ -540,7 +540,9 @@ public class Probe implements IXposedHookLoadPackage {
 
     static void hookSystem(ClassLoader cl) {
         String vw = "com.android.server.wm.VivoFreeformWindowManager";
-        hookSys(cl, vw, "setPendingFreeformMiniWindowMode", new Class<?>[]{boolean.class}, false);
+        // v3.5：不再强制 pendingMiniWindowMode=false。建窗口时尺寸和身份是两条独立的路，
+        // 只改身份会把“按迷你算出来的小尺寸”记成正常尺寸，于是窗口迷你大小、却按正常窗交互，
+        // 既点不放大也没法拖窗口。改回原生：出生迷你 → 点一下展开。
         // 不再动横屏标记，否则游戏小窗会被强制竖屏
         try {
             Class<?> taskCls = XposedHelpers.findClass("com.android.server.wm.Task", cl);
