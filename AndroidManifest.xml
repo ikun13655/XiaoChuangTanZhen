@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.iqmw"
+    android:versionCode="31"
+    android:versionName="3.1">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+    <application android:allowBackup="false" android:hasCode="true" android:label="小窗探针">
+        <activity android:name="io.iqmw.panel.MainActivity" android:exported="true" android:label="小窗探针">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposeddescription" android:value="让小窗真正多开：拦住 vivo 的自动最小化｜作者：酷安 @ AAA国服第一暮蝶" />
+        <meta-data android:name="xposedminversion" android:value="93" />
+        <meta-data android:name="xposedscope" android:resource="@array/xposedscope" />
+    </application>
+</manifest>
