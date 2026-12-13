@@ -223,7 +223,7 @@ public class Probe implements IXposedHookLoadPackage {
         }
         if (!PKG.equals(lp.packageName)) return;
 
-        Log.i(TAG, "loaded v3.6 in " + lp.processName);
+        Log.i(TAG, "loaded v3.7 in " + lp.processName);
         try {
             XposedBridge.log("IQMW v1.0 loaded in " + lp.processName + " pkg=" + lp.packageName);
         } catch (Throwable ignored) {}
@@ -559,6 +559,98 @@ public class Probe implements IXposedHookLoadPackage {
         hookMiniAll(cl, "com.android.server.wm.VivoFreeformTaskController");
         hookMiniAll(cl, "com.android.server.wm.VivoTaskDisplayAreaImpl");
         // 正式版不再强制迷你（会吃掉顶栏功能键和小横条）
+
+        // v3.7：游戏双开被收回，走的是“同屏游戏窗口数到上限就收第一个”
+        hookMaxShowNum(cl);
+        hookMiniToken(cl);
+        hookDiagMin(cl);
+    }
+
+    // 同屏最多几个“可见”小窗：手机默认 2，游戏到 2 就把前一个收掉。这里抬到 3，源头不再触发
+    static void hookMaxShowNum(final ClassLoader cl) {
+        try {
+            Class<?> c = XposedHelpers.findClass("com.android.server.wm.VivoFreeformTaskController", cl);
+            int n = 0;
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                if (!m.getName().equals("getVivoFreeformTasksMaxShowNum")) continue;
+                m.setAccessible(true);
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam p) {
+                        if (readMode() != 3) return;
+                        p.setResult(Integer.valueOf(3));
+                        Log.i(TAG, "[SYS] maxShowNum -> 3");
+                    }
+                });
+                n++;
+            }
+            Log.i(TAG, "maxShowNum hooked x" + n);
+        } catch (Throwable t) {
+            Log.e(TAG, "maxShowNum hook failed: " + t);
+        }
+    }
+
+    // 真正落刀的地方：ATMS.miniMizeWindowVivoFreeformMode(token, true)
+    // 只在“开第二个游戏”这条栈里拦，用户自己把小窗拖到边上的收起见放行
+    static void hookMiniToken(final ClassLoader cl) {
+        try {
+            Class<?> c = XposedHelpers.findClass("com.android.server.wm.ActivityTaskManagerService", cl);
+            int n = 0;
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                if (!m.getName().equals("miniMizeWindowVivoFreeformMode")) continue;
+                m.setAccessible(true);
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam p) {
+                        if (readMode() != 3) return;
+                        if (!fromGameDualOpen()) return;
+                        Log.i(TAG, "[SYS] skip miniToken args=" + argsToString(p.args) + shortStack());
+                        p.setResult(null);
+                    }
+                });
+                n++;
+            }
+            Log.i(TAG, "miniToken hooked x" + n);
+        } catch (Throwable t) {
+            Log.e(TAG, "miniToken hook failed: " + t);
+        }
+    }
+
+    static boolean fromGameDualOpen() {
+        for (StackTraceElement e : Thread.currentThread().getStackTrace()) {
+            String m = e.getMethodName();
+            if (m.contains("minimizeGameFreeformIfNeed")) return true;
+            if (m.contains("GameFreeform")) return true;
+        }
+        return false;
+    }
+
+    // 诊断：把 VivoFreeformTaskController 里所有 minimiz* 的调用都打出来，下次能直接看是谁在收
+    static void hookDiagMin(final ClassLoader cl) {
+        try {
+            Class<?> c = XposedHelpers.findClass("com.android.server.wm.VivoFreeformTaskController", cl);
+            int n = 0;
+            for (final java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                String name = m.getName().toLowerCase();
+                if (name.indexOf("minimiz") < 0 && name.indexOf("mini") < 0) continue;
+                if (m.getName().equals("minimizeCurrentVisibleFreeformTaskIfNeed")) continue;
+                if (m.getName().equals("miniFreeformAllCurrentFreeformTask")) continue;
+                try {
+                    m.setAccessible(true);
+                    XposedBridge.hookMethod(m, new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam p) {
+                            if (readMode() != 3) return;
+                            Log.i(TAG, "[DIAG] " + p.method.getName() + " args=" + argsToString(p.args));
+                        }
+                    });
+                    n++;
+                } catch (Throwable ignored) {}
+            }
+            Log.i(TAG, "diag hooked x" + n);
+        } catch (Throwable t) {
+            Log.e(TAG, "diag hook failed: " + t);
+        }
     }
 
 

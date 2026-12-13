@@ -25,7 +25,7 @@ import java.io.InputStreamReader;
 
 public class MainActivity extends Activity {
 
-    static final String VERSION = "3.6";
+    static final String VERSION = "3.7";
 
     private TextView statusView;
     private TextView logView;
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         scroll.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
         TextView title = new TextView(this);
-        title.setText("小窗探针 3.6");
+        title.setText("小窗探针 3.7");
         title.setTextSize(22);
         title.setTextColor(Color.parseColor("#1A1A1A"));
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -253,6 +253,19 @@ public class MainActivity extends Activity {
                     if (l.indexOf("IQMW") < 0) continue;
                     if (l.indexOf("[TIP]") >= 0) {
                         sb.append("|T ");
+                        added++;
+                        continue;
+                    }
+                    if (l.indexOf("[DIAG]") >= 0) {
+                        int at = l.indexOf("[DIAG]") + 7;
+                        String tail = l.substring(at).trim();
+                        int sp = tail.indexOf(' ');
+                        sb.append("|D ").append(shortName(sp > 0 ? tail.substring(0, sp) : tail)).append(' ');
+                        added++;
+                        continue;
+                    }
+                    if (l.indexOf("[SYS] maxShowNum") >= 0) {
+                        sb.append("|M ");
                         added++;
                         continue;
                     }
