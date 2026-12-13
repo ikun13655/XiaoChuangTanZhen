@@ -561,9 +561,34 @@ public class Probe implements IXposedHookLoadPackage {
         // 正式版不再强制迷你（会吃掉顶栏功能键和小横条）
 
         // v3.7：游戏双开被收回，走的是“同屏游戏窗口数到上限就收第一个”
+        hookGameMinimizeIfNeed(cl);
         hookMaxShowNum(cl);
         hookMiniToken(cl);
         hookDiagMin(cl);
+    }
+
+    // 最源头：开第二个游戏时它自己决定要不要把前一个收掉，这里直接让它“不用收”
+    static void hookGameMinimizeIfNeed(final ClassLoader cl) {
+        try {
+            Class<?> c = XposedHelpers.findClass("com.android.server.wm.VivoFreeformTaskController", cl);
+            int n = 0;
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                if (!m.getName().equals("minimizeGameFreeformIfNeed")) continue;
+                m.setAccessible(true);
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam p) {
+                        if (readMode() != 3) return;
+                        Log.i(TAG, "[SYS] skip gameMinIfNeed args=" + argsToString(p.args) + shortStack());
+                        p.setResult(Boolean.FALSE);
+                    }
+                });
+                n++;
+            }
+            Log.i(TAG, "gameMinIfNeed hooked x" + n);
+        } catch (Throwable t) {
+            Log.e(TAG, "gameMinIfNeed hook failed: " + t);
+        }
     }
 
     // 同屏最多几个“可见”小窗：手机默认 2，游戏到 2 就把前一个收掉。这里抬到 3，源头不再触发
@@ -632,7 +657,11 @@ public class Probe implements IXposedHookLoadPackage {
             int n = 0;
             for (final java.lang.reflect.Method m : c.getDeclaredMethods()) {
                 String name = m.getName().toLowerCase();
-                if (name.indexOf("minimiz") < 0 && name.indexOf("mini") < 0) continue;
+                boolean hit = name.indexOf("minimiz") >= 0 || name.indexOf("mini") >= 0
+                        || name.indexOf("movefreeform") >= 0 || name.indexOf("removefreeform") >= 0
+                        || name.indexOf("exitinvisible") >= 0 || name.indexOf("removetop") >= 0
+                        || name.indexOf("exitvisible") >= 0 || name.indexOf("hide") >= 0;
+                if (!hit) continue;
                 if (m.getName().equals("minimizeCurrentVisibleFreeformTaskIfNeed")) continue;
                 if (m.getName().equals("miniFreeformAllCurrentFreeformTask")) continue;
                 try {
