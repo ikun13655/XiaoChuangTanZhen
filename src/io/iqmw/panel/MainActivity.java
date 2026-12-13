@@ -25,6 +25,8 @@ import java.io.InputStreamReader;
 
 public class MainActivity extends Activity {
 
+    static final String VERSION = "3.6";
+
     private TextView statusView;
     private TextView logView;
     private Button btnOn;
@@ -66,7 +68,7 @@ public class MainActivity extends Activity {
         scroll.addView(root, new ViewGroup.LayoutParams(-1, -2));
 
         TextView title = new TextView(this);
-        title.setText("小窗探针 3.5");
+        title.setText("小窗探针 3.6");
         title.setTextSize(22);
         title.setTextColor(Color.parseColor("#1A1A1A"));
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -106,6 +108,11 @@ public class MainActivity extends Activity {
         row2.addView(button("复制日志", false, new Runnable() {
             public void run() {
                 copyLog();
+            }
+        }));
+        row2.addView(button("精简日志", true, new Runnable() {
+            public void run() {
+                copyBrief();
             }
         }));
         row2.addView(button("刷新状态", false, new Runnable() {
@@ -231,8 +238,66 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void work(final String cmd, final String done) {
+    // 精简日志：只留“放行/跳过/提示”三种关键事件，压到 300 字以内，方便直接贴私信
+    private void copyBrief() {
         new Thread(new Runnable() {
+            public void run() {
+                String raw = sh("logcat -d -s IQMW | tail -n 300");
+                StringBuilder sb = new StringBuilder();
+                sb.append("v").append(VERSION).append(" mode=").append(mode()).append(" ");
+                String[] ls = raw.split("\n");
+                int from = Math.max(0, ls.length - 80);
+                int added = 0;
+                for (int i = from; i < ls.length && added < 12; i++) {
+                    String l = ls[i];
+                    if (l.indexOf("IQMW") < 0) continue;
+                    if (l.indexOf("[TIP]") >= 0) {
+                        sb.append("|T ");
+                        added++;
+                        continue;
+                    }
+                    String flag = null;
+                    String key = null;
+                    if (l.indexOf("[SYS] allow") >= 0) { flag = "|A "; key = "allow "; }
+                    else if (l.indexOf("[SYS] skip") >= 0) { flag = "|S "; key = "skip "; }
+                    if (flag == null) continue;
+                    int at = l.indexOf(key);
+                    String tail = at >= 0 ? l.substring(at + key.length()) : "";
+                    int sp = tail.indexOf(' ');
+                    String name = sp > 0 ? tail.substring(0, sp) : tail;
+                    sb.append(flag).append(shortName(name)).append(' ');
+                    added++;
+                }
+                if (sb.length() > 290) sb.setLength(290);
+                final String text = sb.toString().trim();
+                ui.post(new Runnable() {
+                    public void run() {
+                        try {
+                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(ClipData.newPlainText("IQMW", text));
+                            Toast.makeText(MainActivity.this, "精简日志已复制（" + text.length() + " 字）",
+                                    Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) {
+                            Toast.makeText(MainActivity.this, "复制失败：" + t, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private static String shortName(String n) {
+        if (n == null) return "";
+        if (n.startsWith("minimizeCurrentVisibleFreeformTaskIfNeed")) return "minIfNeed";
+        if (n.startsWith("miniFreeformAllCurrentFreeformTask")) return "miniAll";
+        if (n.startsWith("minimizeAllCurrentFreeformTask")) return "minAll";
+        if (n.startsWith("fillFreeFormMinimizeTransitionInfo")) return "fillInfo";
+        if (n.startsWith("setPendingFreeformMiniWindowMode")) return "pendMini";
+        if (n.startsWith("setPendingLandscapeFreeformMode")) return "pendLand";
+        return n.length() > 12 ? n.substring(0, 12) : n;
+    }
+
+    private void work(final String cmd, final String done) {        new Thread(new Runnable() {
             public void run() {
                 sh(cmd);
                 ui.post(new Runnable() {

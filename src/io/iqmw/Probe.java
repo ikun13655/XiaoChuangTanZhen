@@ -223,7 +223,7 @@ public class Probe implements IXposedHookLoadPackage {
         }
         if (!PKG.equals(lp.packageName)) return;
 
-        Log.i(TAG, "loaded v3.5 in " + lp.processName);
+        Log.i(TAG, "loaded v3.6 in " + lp.processName);
         try {
             XposedBridge.log("IQMW v1.0 loaded in " + lp.processName + " pkg=" + lp.packageName);
         } catch (Throwable ignored) {}
