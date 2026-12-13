@@ -6,7 +6,7 @@
 
 - 作者：酷安 @ AAA国服第一暮蝶
 - 实测机型：iQOO Neo7 竞速版（PD2232 / V2232A），Android 16 / SDK 36，OriginOS 16，KernelSU + LSPosed
-- 当前版本：v3.3
+- 当前版本：v3.7
 
 ---
 
@@ -34,7 +34,7 @@ OriginOS 的自由小窗有个限制：开第二个小窗时，前一个会被�
 ## 三、安装
 
 1. 手机已 Root（KernelSU / Magisk / APatch），并装好 LSPosed（API 93，1.8.x 及以上）
-2. 安装 `小窗探针_v3.3_横屏修复.apk`（旧版 3.1 缺 targetSdk，Android 14+ 全新安装会失败）
+2. 安装 `小窗探针_v3.7_游戏双开不收.apk`（3.1 及更早缺 targetSdk，Android 14+ 全新安装会失败）
 3. 在 LSPosed 里启用「小窗探针」，**作用域勾选两个**：`com.vivo.smartmultiwindow`（多任务）和 `android`（系统框架）
 4. 重启手机（系统框架作用域必须重启才生效）
 5. 打开「小窗探针」，点「系统拦」，按钮变蓝即已开启
@@ -46,7 +46,8 @@ OriginOS 的自由小窗有个限制：开第二个小窗时，前一个会被�
 
 - **系统拦 / 关闭**：两个按钮，当前生效的那个显示为蓝色实心
 - **状态卡**：root 授权、模块是否在线、版本、hook 条数、心跳与当前 mode
-- **复制日志**：一键把状态摘要 + 原始 logcat 复制到剪贴板，反馈问题时直接粘贴
+- **复制日志**：一键把状态摘要 + 原始 logcat 复制到剪贴板
+- **精简日志**（v3.6 起）：只导出放行/跳过/提示/诊断四类关键事件，压到 300 字内，可直接贴私信反馈
 - **刷新状态 / 清空日志**：常规操作
 
 ## 五、原理细节
@@ -56,9 +57,16 @@ OriginOS 的自由小窗有个限制：开第二个小窗时，前一个会被�
 3. **开关**：存在 `Settings.Global` 的 `iqmw_block`（0 关闭 / 1 精准拦 / 2 硬拦 / 3 系统拦，v3.x 面板只暴露 0 与 3），模块侧 300ms 缓存读取，切换即时生效。
 4. **不改系统文件**：不修改 APK、不刷机、不动分区，只做运行时 Hook，关掉开关或卸载模块重启即恢复。
 
-日志 TAG 为 `IQMW`，加载时会打印 `loaded v3.1 in <进程名>`。
+日志 TAG 为 `IQMW`，加载时会打印 `loaded v3.7 in <进程名>`。
 
-## 六、已知情况
+## 六、版本变化（3.3 之后）
+
+- v3.4：拦掉「操作全屏游戏时游戏小窗自动收起」的提示与收起调度（`ScreenObserverService#i`），并对本进程内带「游戏 + 小窗」字样的 Toast 做静默。
+- v3.5：删除强制 `setPendingFreeformMiniWindowMode=false`。建窗口时尺寸与身份是两条路，只改身份会把「按迷你算的小尺寸」记成正常尺寸，表现为窗口迷你大小却按正常窗交互（点不放大、拖不动）。
+- v3.6：面板新增「精简日志」，一键复制 300 字内的关键事件，方便私信反馈。
+- v3.7：解决游戏双开时前一个被收回。同屏可见小窗上限 `getVivoFreeformTasksMaxShowNum` 抬到 3；源头让 `minimizeGameFreeformIfNeed` 直接返回不收；兜底在 `ATMS.miniMizeWindowVivoFreeformMode` 上按调用栈只拦「开第二个游戏」；另加 `minimiz*/moveFreeform*/removeTop/hide` 诊断日志。
+
+## 七、已知情况
 
 - 第二个窗口出现后，老窗口的顶栏可点击进入内容，可能误触。早期版本通过强制“迷你模式”规避，但那会吃掉顶栏三个功能键和小横条，v3.0 起改为优先保留完整外观。
 - 依赖方法名。系统大版本升级后若 vivo 改名或挪位置，Hook 会挂空并打印失败日志，需要重新适配。
@@ -66,7 +74,7 @@ OriginOS 的自由小窗有个限制：开第二个小窗时，前一个会被�
 - v3.3 修掉了强制 `setPendingLandscapeFreeformMode` 的问题：此前游戏想开横屏小窗会被改成竖屏，导致游戏画面异常。
 - v3.1 及更早的包由 apktool 重打包，清单里缺 `uses-sdk`，在 Android 14 及以上全新安装会提示“安装应用与当前系统有兼容性问题”，v3.2 起已改用 aapt2 打包修复。
 
-## 七、构建
+## 八、构建
 
 工程是 apktool 结构（`AndroidManifest.xml` + `res/` + `assets/` + `src/` 里的 Java 源码），但**打包不要用 apktool**：它会把清单里的 `uses-sdk` 与 `versionCode/versionName` 丢掉，装到 Android 14 以上会报“安装应用与当前系统有兼容性问题”。用 aapt2 走正规流程：
 
