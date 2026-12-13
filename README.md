@@ -6,7 +6,7 @@
 
 - 作者：酷安 @ AAA国服第一暮蝶
 - 实测机型：iQOO Neo7 竞速版（PD2232 / V2232A），Android 16 / SDK 36，OriginOS 16，KernelSU + LSPosed
-- 当前版本：v3.1
+- 当前版本：v3.2
 
 ---
 
@@ -34,7 +34,7 @@ OriginOS 的自由小窗有个限制：开第二个小窗时，前一个会被�
 ## 三、安装
 
 1. 手机已 Root（KernelSU / Magisk / APatch），并装好 LSPosed（API 93，1.8.x 及以上）
-2. 安装 `小窗探针_v3.1_署名版.apk`
+2. 安装 `小窗探针_v3.2_正式版.apk`（旧版 3.1 缺 targetSdk，Android 14+ 全新安装会失败）
 3. 在 LSPosed 里启用「小窗探针」，**作用域勾选两个**：`com.vivo.smartmultiwindow`（多任务）和 `android`（系统框架）
 4. 重启手机（系统框架作用域必须重启才生效）
 5. 打开「小窗探针」，点「系统拦」，按钮变蓝即已开启
@@ -63,24 +63,33 @@ OriginOS 的自由小窗有个限制：开第二个小窗时，前一个会被�
 - 第二个窗口出现后，老窗口的顶栏可点击进入内容，可能误触。早期版本通过强制“迷你模式”规避，但那会吃掉顶栏三个功能键和小横条，v3.0 起改为优先保留完整外观。
 - 依赖方法名。系统大版本升级后若 vivo 改名或挪位置，Hook 会挂空并打印失败日志，需要重新适配。
 - 非 vivo / iQOO 机型安装后不会有任何作用。
+- v3.1 及更早的包由 apktool 重打包，清单里缺 `uses-sdk`，在 Android 14 及以上全新安装会提示“安装应用与当前系统有兼容性问题”，v3.2 起已改用 aapt2 打包修复。
 
 ## 七、构建
 
-工程是 apktool 结构（`AndroidManifest.xml` + `res/` + `assets/` + `src/` 里的 Java 源码）：
+工程是 apktool 结构（`AndroidManifest.xml` + `res/` + `assets/` + `src/` 里的 Java 源码），但**打包不要用 apktool**：它会把清单里的 `uses-sdk` 与 `versionCode/versionName` 丢掉，装到 Android 14 以上会报“安装应用与当前系统有兼容性问题”。用 aapt2 走正规流程：
 
 ```bash
+BT=$ANDROID_HOME/build-tools/34.0.0
+AJ=$ANDROID_HOME/platforms/android-34/android.jar
+
 # 1. 编译 Java（需要 android.jar 与 Xposed 编译桩）
-javac --release 8 -cp android.jar:xstub/out -d out $(find src -name "*.java")
+javac --release 8 -cp $AJ:xstub/out -d out $(find src -name "*.java")
 
 # 2. 转 dex
 java -cp dalvik-dx.jar com.android.dx.command.Main --dex --min-sdk-version=29 --output=classes.dex out
 
-# 3. 用 apktool 重打包
-java -jar apktool.jar b . -o base.apk
+# 3. 编译资源并链接清单（自动带上 uses-sdk / versionCode）
+$BT/aapt2 compile --dir res -o res.zip
+$BT/aapt2 link -o base.apk --manifest AndroidManifest.xml -I $AJ -A assets res.zip
 
-# 4. 把 classes.dex 注入 base.apk，再签名
-uber-apk-signer -a signed.apk --allowResign
+# 4. 塞入 classes.dex、对齐、签名
+zip base.apk classes.dex
+$BT/zipalign -p 4 base.apk aligned.apk
+$BT/apksigner sign --ks ~/.android/debug.keystore aligned.apk
 ```
+
+打完可以自查一眼：`aapt2 dump badging aligned.apk | head -3`，应看到 `versionCode=32`、`sdkVersion:'29'`、`targetSdkVersion:'34'`。
 
 ## 八、声明
 
