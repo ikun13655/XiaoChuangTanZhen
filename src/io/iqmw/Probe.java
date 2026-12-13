@@ -223,7 +223,7 @@ public class Probe implements IXposedHookLoadPackage {
         }
         if (!PKG.equals(lp.packageName)) return;
 
-        Log.i(TAG, "loaded v3.2 in " + lp.processName);
+        Log.i(TAG, "loaded v3.3 in " + lp.processName);
         try {
             XposedBridge.log("IQMW v1.0 loaded in " + lp.processName + " pkg=" + lp.packageName);
         } catch (Throwable ignored) {}
@@ -492,7 +492,7 @@ public class Probe implements IXposedHookLoadPackage {
     static void hookSystem(ClassLoader cl) {
         String vw = "com.android.server.wm.VivoFreeformWindowManager";
         hookSys(cl, vw, "setPendingFreeformMiniWindowMode", new Class<?>[]{boolean.class}, false);
-        hookSys(cl, vw, "setPendingLandscapeFreeformMode", new Class<?>[]{boolean.class}, false);
+        // 不再动横屏标记，否则游戏小窗会被强制竖屏
         try {
             Class<?> taskCls = XposedHelpers.findClass("com.android.server.wm.Task", cl);
             Class<?> infoCls = XposedHelpers.findClass("vivo.app.vivofreeform.VivoFreeformTaskInfo", cl);
